@@ -78,44 +78,44 @@ jobs:
           cat > app/src/main/java/dz/benhmida/fodhil/MainActivity.java <<'EOF'
           package dz.benhmida.fodhil;
 
-import android.app.*;
-import android.os.*;
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.webkit.*;
-import androidx.webkit.WebViewAssetLoader;
+          import android.app.*;
+          import android.os.*;
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.webkit.*;
+          import androidx.webkit.WebViewAssetLoader;
 
-public class MainActivity extends Activity {
+          public class MainActivity extends Activity {
 
-    WebView web;
-    WebViewAssetLoader loader;
-    PermissionRequest pendingRequest;
+          WebView web;
+          WebViewAssetLoader loader;
+          PermissionRequest pendingRequest;
 
-    public void onCreate(Bundle b) {
-        super.onCreate(b);
+          public void onCreate(Bundle b) {
+          super.onCreate(b);
 
-        getWindow().setStatusBarColor(0xFF087F8C);
+          getWindow().setStatusBarColor(0xFF087F8C);
 
-        loader = new WebViewAssetLoader.Builder()
+          loader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/",
             new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
 
-        web = new WebView(this);
+           web = new WebView(this);
 
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+           web.getSettings().setJavaScriptEnabled(true);
+           web.getSettings().setDomStorageEnabled(true);
+           web.getSettings().setMediaPlaybackRequiresUserGesture(false);
 
-        web.setWebViewClient(new WebViewClient() {
+          web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(
                 WebView v, WebResourceRequest r) {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
-        });
+           });
 
-        web.setWebChromeClient(new WebChromeClient() {
+          web.setWebChromeClient(new WebChromeClient() {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
@@ -142,24 +142,24 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        });
+          });
 
-        setContentView(web);
+          setContentView(web);
 
-        web.loadUrl(
+          web.loadUrl(
             "https://appassets.androidplatform.net/assets/index.html"
-        );
-    }
+           );
+           }
 
-    @Override
-    public void onRequestPermissionsResult(
-        int requestCode, String[] permissions, int[] results) {
-
-        super.onRequestPermissionsResult(
+          @Override
+          public void onRequestPermissionsResult(
+          int requestCode, String[] permissions, int[] results) {
+ 
+          super.onRequestPermissionsResult(
             requestCode, permissions, results
-        );
+              );
 
-        if (requestCode == 100 && pendingRequest != null) {
+             if (requestCode == 100 && pendingRequest != null) {
 
             if (results.length > 0 &&
                 results[0] == PackageManager.PERMISSION_GRANTED) {
@@ -173,17 +173,17 @@ public class MainActivity extends Activity {
             }
 
             pendingRequest = null;
-        }
-    }
+          }
+          }
 
-    @Override
-    public void onBackPressed() {
-        if (web.canGoBack())
+          @Override
+          public void onBackPressed() {
+           if (web.canGoBack())
             web.goBack();
-        else
+           else
             super.onBackPressed();
-    }
-}
+          }
+          }
           EOF
 
       - name: Build APK
