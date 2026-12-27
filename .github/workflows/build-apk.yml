@@ -1,0 +1,139 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare Android project
+        run: |
+          mkdir -p app/src/main/assets
+          cp BEN_HMIDA_FODHIL_debts_barcode.html app/src/main/assets/index.html
+
+          echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }' > settings.gradle
+          echo 'dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }' >> settings.gradle
+          echo 'rootProject.name = "BEN_HMIDA_FODHIL"' >> settings.gradle
+          echo 'include(":app")' >> settings.gradle
+
+          echo 'plugins { id "com.android.application" version "8.6.1" apply false }' > build.gradle
+
+          echo 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' > gradle.properties
+          echo 'android.useAndroidX=true' >> gradle.properties
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'dz.benhmida.fodhil'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'dz.benhmida.fodhil'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-feature android:name="android.hardware.camera" android:required="false"/>
+              <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="BEN HMIDA FODHIL"
+                  android:usesCleartextTraffic="true">
+                  <activity android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          mkdir -p app/src/main/java/dz/benhmida/fodhil
+
+          cat > app/src/main/java/dz/benhmida/fodhil/MainActivity.java <<'EOF'
+          package dz.benhmida.fodhil;
+
+          import android.app.*;
+          import android.os.*;
+          import android.webkit.*;
+          import android.content.pm.PackageManager;
+          import androidx.webkit.WebViewAssetLoader;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              WebView web;
+              WebViewAssetLoader loader;
+
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  getWindow().setStatusBarColor(0xFF087F8C);
+                  loader = new WebViewAssetLoader.Builder()
+                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                      .build();
+
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                          return loader.shouldInterceptRequest(r.getUrl());
+                      }
+                  });
+
+                  web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onPermissionRequest(PermissionRequest request) {
+                          runOnUiThread(() -> request.grant(request.getResources()));
+                      }
+                  });
+
+                  setContentView(web);
+                  web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+              }
+
+              public void onBackPressed() {
+                  if (web.canGoBack()) web.goBack();
+                  else super.onBackPressed();
+              }
+          }
+          EOF
+
+      - name: Build APK
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: 8.7
+          arguments: assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BEN-HMIDA-FODHIL-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
