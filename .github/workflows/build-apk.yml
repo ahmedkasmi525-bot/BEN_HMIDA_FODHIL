@@ -78,52 +78,112 @@ jobs:
           cat > app/src/main/java/dz/benhmida/fodhil/MainActivity.java <<'EOF'
           package dz.benhmida.fodhil;
 
-          import android.app.*;
-          import android.os.*;
-          import android.webkit.*;
-          import android.content.pm.PackageManager;
-          import androidx.webkit.WebViewAssetLoader;
-          import android.webkit.WebViewClient;
+import android.app.*;
+import android.os.*;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.webkit.*;
+import androidx.webkit.WebViewAssetLoader;
 
-          public class MainActivity extends Activity {
-              WebView web;
-              WebViewAssetLoader loader;
+public class MainActivity extends Activity {
 
-              public void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  getWindow().setStatusBarColor(0xFF087F8C);
-                  loader = new WebViewAssetLoader.Builder()
-                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                      .build();
+    WebView web;
+    WebViewAssetLoader loader;
+    PermissionRequest pendingRequest;
 
-                  web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
-                  web.getSettings().setDomStorageEnabled(true);
-                  web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+    public void onCreate(Bundle b) {
+        super.onCreate(b);
 
-                  web.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                          return loader.shouldInterceptRequest(r.getUrl());
-                      }
-                  });
+        getWindow().setStatusBarColor(0xFF087F8C);
 
-                  web.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public void onPermissionRequest(PermissionRequest request) {
-                          runOnUiThread(() -> request.grant(request.getResources()));
-                      }
-                  });
+        loader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/",
+            new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
 
-                  setContentView(web);
-                  web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
-              }
+        web = new WebView(this);
 
-              public void onBackPressed() {
-                  if (web.canGoBack()) web.goBack();
-                  else super.onBackPressed();
-              }
-          }
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(
+                WebView v, WebResourceRequest r) {
+                return loader.shouldInterceptRequest(r.getUrl());
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+
+                    if (!request.getOrigin().getHost()
+                        .equals("appassets.androidplatform.net")) {
+                        request.deny();
+                        return;
+                    }
+
+                    if (checkSelfPermission(Manifest.permission.CAMERA)
+                        == PackageManager.PERMISSION_GRANTED) {
+
+                        request.grant(new String[]{
+                            PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                        });
+
+                    } else {
+                        pendingRequest = request;
+                        requestPermissions(
+                            new String[]{Manifest.permission.CAMERA}, 100
+                        );
+                    }
+                });
+            }
+        });
+
+        setContentView(web);
+
+        web.loadUrl(
+            "https://appassets.androidplatform.net/assets/index.html"
+        );
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+        int requestCode, String[] permissions, int[] results) {
+
+        super.onRequestPermissionsResult(
+            requestCode, permissions, results
+        );
+
+        if (requestCode == 100 && pendingRequest != null) {
+
+            if (results.length > 0 &&
+                results[0] == PackageManager.PERMISSION_GRANTED) {
+
+                pendingRequest.grant(new String[]{
+                    PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                });
+
+            } else {
+                pendingRequest.deny();
+            }
+
+            pendingRequest = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack())
+            web.goBack();
+        else
+            super.onBackPressed();
+    }
+}
           EOF
 
       - name: Build APK
